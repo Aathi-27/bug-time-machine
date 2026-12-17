@@ -38,6 +38,14 @@ mono_bold = ImageFont.truetype(FONT_BOLD, 20)
 big = ImageFont.truetype(FONT_BOLD, 44)
 bigger = ImageFont.truetype(FONT_BOLD, 58)
 
+OVERRIDES = json.loads(os.environ.get("BTM_DURATIONS", "{}") or "{}")
+timeline: list[dict] = []
+
+
+def D(name: str, default: float) -> float:
+    return float(OVERRIDES.get(name, default))
+
+
 frames: list[tuple[Path, float]] = []
 counter = {"n": 0}
 
@@ -48,7 +56,28 @@ def run(cmd: str, cwd: Path = ROOT) -> str:
     return out.strip("\n")
 
 
+_open_beat: dict = {"ref": None}
+_last_image: dict = {"img": None}
+
+
+def beat_start(name: str) -> None:
+    """Open a beat whose window starts now, before any typing."""
+    _open_beat["ref"] = {"name": name, "start": sum(d for _, d in frames), "duration": 0.0}
+    timeline.append(_open_beat["ref"])
+
+
+def beat_end(extra_hold: float = 0.0) -> None:
+    ref = _open_beat["ref"]
+    if ref is None:
+        return
+    if extra_hold > 0 and _last_image["img"] is not None:
+        save(_last_image["img"], extra_hold)
+    ref["duration"] = sum(d for _, d in frames) - ref["start"]
+    _open_beat["ref"] = None
+
+
 def save(img: Image.Image, duration: float) -> None:
+    _last_image["img"] = img
     counter["n"] += 1
     path = OUT / ("f%05d.png" % counter["n"])
     img.save(path)
@@ -60,7 +89,8 @@ def base(bg=BG):
     return img, ImageDraw.Draw(img)
 
 
-def title_card(headline: str, sub: str, duration: float, accent=GREEN) -> None:
+def title_card(headline: str, sub: str, duration: float, accent=GREEN, name: str = "") -> None:
+    timeline.append({"name": name, "start": sum(d for _, d in frames), "duration": duration})
     img, d = base()
     d.rectangle([0, 0, 8, H], fill=accent)
     y = 250
@@ -79,8 +109,13 @@ def wrap_cmd(cmd: str, width=96) -> list[str]:
     return parts or [cmd]
 
 
-def terminal(history: list[tuple[str, str]], duration: float, typing: str | None = None) -> None:
+def terminal(history: list[tuple[str, str]], duration: float, typing: str | None = None,
+             name: str = "") -> None:
     """history: list of (kind, text) where kind in prompt/out/err/ok/dim."""
+    entry = None
+    if name:
+        entry = {"name": name, "start": sum(d for _, d in frames), "duration": 0.0}
+        timeline.append(entry)
     def draw(lines_visible: list[tuple[str, str]], cursor: bool = False):
         img, d = base()
         d.rectangle([0, 0, W, 34], fill=(20, 24, 34))
@@ -103,6 +138,8 @@ def terminal(history: list[tuple[str, str]], duration: float, typing: str | None
             save(draw(history + [("prompt", "$ " + typing[:cut])], cursor=True), FPS_STEP)
         save(draw(history + [("prompt", "$ " + typing)], cursor=True), 0.35)
     save(draw(history + ([("prompt", "$ " + typing)] if typing else []), cursor=False), duration)
+    if entry is not None:
+        entry["duration"] = sum(d for _, d in frames) - entry["start"]
 
 
 def main() -> int:
@@ -115,16 +152,16 @@ def main() -> int:
 
     title_card("Bug Time Machine",
                "A crash you can replay, without the machine that crashed it.",
-               4.0)
+               D("clip01_title", 4.0), name="clip01_title")
 
     title_card("A 500 in production.",
                "The log says: KeyError: 'currency'. No request, no inputs, no way to run it again.",
-               4.5, accent=YELLOW)
+               D("clip02_pain", 4.5), accent=YELLOW, name="clip02_pain")
 
     title_card("Who it is for.",
                "Small teams shipping on Lambda who do not pay for an APM. The bug report arrives with "
                "enough to reproduce it, not just a stack trace.",
-               4.5, accent=YELLOW)
+               D("clip03_who", 4.5), accent=YELLOW, name="clip03_who")
 
     env = dict(os.environ, BTM_CAPSULE_DIR=str(capsule_dir), PORT="8099")
     server = subprocess.Popen([sys.executable, "-m", "demo.app"], cwd=str(ROOT), env=env,
@@ -139,11 +176,12 @@ def main() -> int:
 
         history: list[tuple[str, str]] = []
         terminal(history, 0.4)
+        beat_start("clip04_run")
         cmd1 = "PORT=8099 python3 -m demo.app &"
         terminal(history, 1.2, typing=cmd1)
         history.append(("prompt", "$ " + cmd1))
         history.append(("out", "demo-orders listening on http://127.0.0.1:8099"))
-        terminal(history, 1.4)
+        terminal(history, 0.8)
 
         cmd2 = "curl -s -X POST localhost:8099/orders -d @demo/requests/order_ok.json"
         terminal(history, 1.4, typing=cmd2)
@@ -162,23 +200,27 @@ def main() -> int:
         history.append(("err", bad))
         capsule_id = json.loads(bad)["capsule_id"]
         terminal(history, 2.0)
+        beat_end(D("clip04_run", 1.4))
 
         title_card("A capsule was written at the moment of the crash.",
                    "The request, every downstream answer, the error. One small JSON file. "
                    "Capture -> scrub -> replay.",
-                   4.0)
+                   D("clip05_capsule", 4.0), name="clip05_capsule")
 
         cmd4 = "btm show %s" % capsule_id
+        beat_start("clip06_show")
         terminal(history, 0.6)
         terminal(history, 2.6, typing=cmd4)
         history.append(("prompt", "$ " + cmd4))
         show = run("BTM_CAPSULE_DIR=%s python3 -m btm show %s" % (capsule_dir, capsule_id))
         for line in show.splitlines():
             history.append(("out", line))
-        terminal(history, 3.4)
+        terminal(history, 2.0)
+        beat_end(D("clip06_show", 3.4))
 
         cmd5 = "btm replay %s" % capsule_id
-        terminal(history, 1.6, typing=cmd5)
+        beat_start("clip07_replay")
+        terminal(history, 1.0, typing=cmd5)
         history.append(("prompt", "$ " + cmd5))
         replay = run("BTM_CAPSULE_DIR=%s python3 -m btm replay %s" % (capsule_dir, capsule_id))
         for line in replay.splitlines():
@@ -187,13 +229,15 @@ def main() -> int:
                     or line.startswith("error") or line.startswith("          at"):
                 continue
             history.append(("ok" if line.startswith("REPRODUCED") else "out", line))
-        terminal(history, 3.6)
+        terminal(history, 2.0)
+        beat_end(D("clip07_replay", 3.6))
 
         title_card("Shareable by design.",
                    "Identity fields are replaced whole; free text keeps its words but loses the personal spans.",
-                   3.5)
+                   D("clip08_share", 3.5), name="clip08_share")
 
         cmd6 = "grep -c 'priya.raman@example.com' capsules/%s.json" % capsule_id
+        beat_start("clip09_grep")
         terminal(history, 1.2, typing=cmd6)
         history.append(("prompt", "$ " + cmd6))
         history.append(("out", "0"))
@@ -202,7 +246,8 @@ def main() -> int:
         terminal(history, 1.2, typing=cmd7)
         history.append(("prompt", "$ " + cmd7))
         history.append(("out", "1   # the value that caused the bug is still there"))
-        terminal(history, 2.0)
+        terminal(history, 1.6)
+        beat_end(D("clip09_grep", 2.0))
     finally:
         server.terminate()
 
@@ -225,9 +270,10 @@ def main() -> int:
 
     title_card("Fix it, then replay the same capsule again.",
                "If the crash does not come back, the fix is real.",
-               3.5)
+               D("clip10_fix", 3.5), name="clip10_fix")
 
     history = []
+    beat_start("clip10_fix_beat")
     cmd8 = "btm replay %s" % capsule_id
     terminal(history, 1.2, typing=cmd8)
     history.append(("prompt", "$ " + cmd8))
@@ -236,16 +282,17 @@ def main() -> int:
         if line.startswith(("capsule", "app", "request", "body", "scrubbed", "downstream", "error", "          at")):
             continue
         history.append(("warn" if line.startswith("NOT REPRODUCED") else "out", line))
-    terminal(history, 3.6)
+    terminal(history, 2.0)
+    beat_end(D("clip10_fix_beat", 3.6))
 
     title_card("Where AWS fits",
                "Lambda runs the handler with the capture wrapper; CloudWatch Logs holds one capsule line per "
                "crash; S3 holds the big ones; SAM CLI and Finch build and replay it locally.",
-               6.0, accent=BLUE)
+               D("clip11_aws", 6.0), accent=BLUE, name="clip11_aws")
 
     title_card("github.com/<his handle>/bug-time-machine",
                "Python 3.10+, no dependencies, 15 tests. Replay needs no AWS account at all.",
-               5.0, accent=GREEN)
+               D("clip12_close", 5.0), accent=GREEN, name="clip12_close")
 
     # stitch: build an exact constant-frame-rate sequence, then encode
     FPS = 10
@@ -262,6 +309,7 @@ def main() -> int:
     subprocess.run([FFMPEG, "-y", "-framerate", str(FPS), "-i", str(seq / "%05d.png"),
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
                     "-movflags", "+faststart", str(target)], check=True, capture_output=True)
+    (OUT / "timeline.json").write_text(json.dumps(timeline, indent=2) + "\n")
     total = sum(d for _, d in frames)
     print("frames:", len(frames), "planned seconds: %.1f" % total)
     print("video:", target, target.stat().st_size, "bytes")

@@ -1,11 +1,26 @@
 # Demo video: shot list and re-cut notes
 
-Current cut: `video/bug-time-machine-demo.mp4`, 1:23, 1280x720, silent, every terminal line is real output
-from `video/make_video.py`. Rebuild with:
+Two cuts, both 1280x720, h264, and every terminal line in both is real output captured by
+`video/make_video.py`, never typed by hand:
+
+- `video/bug-time-machine-demo.mp4`, 2:10, silent, text on screen carries the story.
+- `video/bug-time-machine-demo-narrated.mp4`, 2:10, with the twelve-clip voice track. Beats were retimed
+  to the narration so no line is cut off, and the audio is placed where each beat starts.
+
+Rebuild:
 
 ```
-python3 video/make_video.py
+python3 video/make_video.py                       # silent
+python3 video/add_narration.py btm-vo.zip         # narrated, retimes beats to fit the audio
 ```
+
+Voice: twelve clips, one per beat, male, calm, plain, generated from the script below. Two were
+regenerated: clip06 said "capped" instead of "kept" with a stray "okay" in front, and clip07's ending
+rose like a question. Both were re-transcribed after the fix and now match the script word for word.
+
+Disclosure note: the tour rules say nothing about AI voice or AI media. The only AI clause is "You can
+use AI coding tools. List the ones you used in your writeup." If the voice stays in, the writeup's tools
+list should name it, which costs nothing and removes the question.
 
 | # | Beat | Length | Source |
 |---|------|--------|--------|
