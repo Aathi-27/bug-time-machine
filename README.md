@@ -118,4 +118,6 @@ The capture and replay core is pure Python, so it runs anywhere and costs nothin
 - **SAM CLI** builds and runs the function locally; **Finch** gives replay a container to run in, so the crash comes back on a laptop that has nothing installed.
 - **CloudWatch alarm** on errors can print the exact `btm replay` command for a fresh capsule.
 
+The Lambda's function URL uses `AWS_IAM` auth: only a caller with SigV4 credentials from that account can invoke it, so the endpoint is not a public surface. For the demo that means `aws lambda invoke` with his own credentials, or a signed `curl --aws-sigv4` request, rather than a plain POST to a URL anyone could find.
+
 Local replay needs no AWS account at all. That is the point: the expensive part (the environment) stops being the thing you have to reproduce.

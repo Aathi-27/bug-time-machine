@@ -48,7 +48,8 @@ Resources:
         - S3CrudPolicy:
             BucketName: !Ref CapsuleBucket
       FunctionUrlConfig:
-        AuthType: NONE
+        # Signed requests only (SigV4). Nothing here is publicly invokable.
+        AuthType: AWS_IAM
       Events:
         LogGroup:
           Type: CloudWatchLogs
