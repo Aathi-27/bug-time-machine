@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 capsules/
 .venv/
+video/build/
+video/*.mp4
