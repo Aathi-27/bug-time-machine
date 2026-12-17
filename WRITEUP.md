@@ -1,6 +1,6 @@
 # Bug Time Machine
 
-**The problem.** "Works on my machine" survives because a crash report is not a reproducer. A log line says `KeyError: 'currency'` and nothing else: not the request that carried the bad value, not what the service answered on the way there, not the environment it ran in. So someone spends an afternoon guessing, or the bug closes as "cannot reproduce". The expensive part of debugging a production crash is rebuilding the environment that produced it.
+**The problem.** "Works on my machine" survives because a crash report is not a reproducer. It bites hardest at the turn of the year: teams ship their last release before everyone goes on leave, and the person who could have explained the failure is away. A log line says `KeyError: 'currency'` and nothing else: not the request that carried the bad value, not what the service answered on the way there, not the environment it ran in. So someone spends an afternoon guessing, or the bug closes as "cannot reproduce". The expensive part of debugging a production crash is rebuilding the environment that produced it.
 
 **What we built.** A capture layer that writes a **replay capsule** the moment a request crashes, and one command that replays that exact crash on a laptop.
 
