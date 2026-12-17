@@ -1,0 +1,7 @@
+{
+  "order_id": "o-1001",
+  "currency": "INR",
+  "items": [{"sku": "SKU-KAJU", "qty": 2}, {"sku": "SKU-GHEE", "qty": 1}],
+  "customer": {"name": "Priya Raman", "email": "priya.raman@example.com", "phone": "+919876543210"},
+  "note": "leave at the door, call on arrival"
+}

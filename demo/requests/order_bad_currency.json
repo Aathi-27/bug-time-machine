@@ -1,0 +1,7 @@
+{
+  "order_id": "o-1002",
+  "currency": "XYZ",
+  "items": [{"sku": "SKU-KAJU", "qty": 2}, {"sku": "SKU-JAGGERY", "qty": 3}],
+  "customer": {"name": "Priya Raman", "email": "priya.raman@example.com", "phone": "+919876543210"},
+  "note": "leave at the door, call on +91 98765 43210 or email priya.raman@example.com"
+}
