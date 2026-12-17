@@ -60,6 +60,17 @@ finch run --rm -v "$PWD/capsules:/app/capsules" btm-replay:local replay <capsule
 
 `btm replay <id> --container` does the same thing and picks `finch` if it is on the path, `docker` otherwise.
 
+## Pulling a capsule back from the cloud
+
+When the capture wrapper runs on a deployed service, it prints one line per capsule: `BTM_CAPSULE <json>` for small ones, `BTM_CAPSULE {"capsule_id": ..., "s3_key": ...}` for large ones. Fetch it and replay it:
+
+```
+btm pull <capsule-id> --log-group /aws/lambda/btm-orders --region ap-south-1
+btm replay <capsule-id>
+```
+
+`btm pull` scans the log group for the marker, follows the S3 pointer when there is one, and writes the capsule into your local `capsules/` directory. From there it is the same replay as the local demo.
+
 ## Use it in your own handler
 
 ```python
@@ -95,7 +106,7 @@ If the handler returns instead of crashing, the fix worked: the capsule is a reg
 python3 -m unittest discover -s tests -v
 ```
 
-Eleven tests cover the scrubber (allowlisted values survive, personal data does not, tokens are stable), capture (a capsule is written, no personal data reaches the file, success writes nothing), and replay (the same failure comes back, a changed handler diverges, a fixed handler stops crashing).
+Fourteen tests cover the scrubber (allowlisted values survive, personal data does not, tokens are stable), capture (a capsule is written, no personal data reaches the file, success writes nothing), replay (the same failure comes back, a changed handler diverges, a fixed handler stops crashing), and the cloud pull (the marker line is found, an S3 pointer is followed, a missing capsule says so).
 
 ## Where AWS fits
 

@@ -143,5 +143,55 @@ class ReplayTests(unittest.TestCase):
             self.assertTrue(outcome["reproduced"], outcome)
 
 
+class CloudPullTests(unittest.TestCase):
+    class FakeLogs:
+        def __init__(self, messages):
+            self.messages = messages
+
+        def filter_log_events(self, **kwargs):
+            return {"events": [{"message": m} for m in self.messages]}
+
+    class FakeS3:
+        def __init__(self, objects):
+            self.objects = objects
+
+        def get_object(self, Bucket, Key):
+            import io
+            return {"Body": io.BytesIO(self.objects[Key])}
+
+    def test_pull_finds_the_capsule_line(self):
+        from btm import cloud
+        with tempfile.TemporaryDirectory() as tmp:
+            capsule = {"capsule_id": "cap-x", "error": {"type": "E", "message": "m"}}
+            logs = self.FakeLogs([
+                "START RequestId: abc",
+                "BTM_CAPSULE " + json.dumps({"capsule_id": "cap-other"}),
+                "BTM_CAPSULE " + json.dumps(capsule),
+            ])
+            path, got = cloud.pull("cap-x", log_group="lg", directory=tmp,
+                                   logs_client=logs, s3_client=self.FakeS3({}))
+            self.assertEqual(got["capsule_id"], "cap-x")
+            self.assertTrue(Path(path).exists())
+
+    def test_pull_follows_an_s3_pointer(self):
+        from btm import cloud
+        with tempfile.TemporaryDirectory() as tmp:
+            capsule = {"capsule_id": "cap-big", "request": {"body": {}}}
+            logs = self.FakeLogs(["BTM_CAPSULE " + json.dumps(
+                {"capsule_id": "cap-big", "bucket": "b", "s3_key": "capsules/cap-big.json"})])
+            s3 = self.FakeS3({"capsules/cap-big.json": json.dumps(capsule).encode()})
+            path, got = cloud.pull("cap-big", log_group="lg", directory=tmp,
+                                   logs_client=logs, s3_client=s3)
+            self.assertEqual(got["capsule_id"], "cap-big")
+
+    def test_pull_reports_a_missing_capsule(self):
+        from btm import cloud
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(LookupError):
+                cloud.pull("cap-nope", log_group="lg", directory=tmp,
+                           logs_client=self.FakeLogs(["BTM_CAPSULE " + json.dumps({"capsule_id": "cap-x"})]),
+                           s3_client=self.FakeS3({}))
+
+
 if __name__ == "__main__":
     unittest.main()

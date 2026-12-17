@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 from . import capsule as capsule_mod
+from . import cloud as cloud_mod
 from . import replay as replay_mod
 
 
@@ -86,6 +87,18 @@ def cmd_replay(args) -> int:
     return 1
 
 
+def cmd_pull(args) -> int:
+    path, capsule = cloud_mod.pull(
+        args.capsule_id,
+        log_group=args.log_group,
+        region=args.region,
+        bucket=args.bucket,
+        since_hours=args.since_hours,
+    )
+    print("pulled %s from %s -> %s" % (capsule["capsule_id"], args.log_group, path))
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="btm", description="Bug Time Machine: replay a crash from a capsule.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -102,6 +115,14 @@ def main(argv=None) -> int:
     p_replay.add_argument("--container", action="store_true", help="replay inside Finch/Docker")
     p_replay.add_argument("--verbose", action="store_true", help="print the reproduced traceback")
     p_replay.set_defaults(func=cmd_replay)
+
+    p_pull = sub.add_parser("pull", help="fetch a capsule from CloudWatch Logs / S3")
+    p_pull.add_argument("capsule_id")
+    p_pull.add_argument("--log-group", required=True)
+    p_pull.add_argument("--region", default=None)
+    p_pull.add_argument("--bucket", default=None)
+    p_pull.add_argument("--since-hours", type=float, default=24)
+    p_pull.set_defaults(func=cmd_pull)
 
     args = parser.parse_args(argv)
     return args.func(args)
