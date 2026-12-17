@@ -193,5 +193,40 @@ class CloudPullTests(unittest.TestCase):
                            s3_client=self.FakeS3({}))
 
 
+class ContainerPathTests(unittest.TestCase):
+    """The container path, driven through a fake finch so the plumbing is checked."""
+
+    def test_replay_in_a_container_uses_finch_build_then_run(self):
+        import os
+        from btm import cli
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "calls.log"
+            fake = Path(tmp) / "finch"
+            fake.write_text("#!/bin/sh\necho \"$@\" >> %s\nexit 0\n" % log)
+            fake.chmod(0o755)
+            old_path = os.environ["PATH"]
+            old_dir = os.environ.get("BTM_CAPSULE_DIR")
+            os.environ["PATH"] = "%s:%s" % (tmp, old_path)
+            os.environ["BTM_CAPSULE_DIR"] = tmp
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                code = cli._in_container("cap-123")
+            finally:
+                os.chdir(cwd)
+                os.environ["PATH"] = old_path
+                if old_dir is None:
+                    os.environ.pop("BTM_CAPSULE_DIR", None)
+                else:
+                    os.environ["BTM_CAPSULE_DIR"] = old_dir
+            self.assertEqual(code, 0)
+            calls = log.read_text().strip().splitlines()
+            self.assertEqual(calls[0], "build -t btm-replay:local .")
+            self.assertIn("run --rm", calls[1])
+            self.assertIn("%s:/app/capsules" % tmp, calls[1])
+            self.assertTrue(calls[1].endswith("btm-replay:local replay cap-123"))
+
+
 if __name__ == "__main__":
     unittest.main()
